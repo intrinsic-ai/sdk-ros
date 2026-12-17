@@ -357,7 +357,7 @@ install(
 
 # Install the proto files.
 install(
-  DIRECTORY "${CMAKE_SOURCE_DIR}/sdk/intrinsic" # source directory
+  DIRECTORY "${intrinsic_sdk_SOURCE_DIR}/intrinsic" # source directory
   DESTINATION "share/${PROJECT_NAME}/protos" # target directory
   FILES_MATCHING # install only matched files
   PATTERN "*.proto" # select header files
