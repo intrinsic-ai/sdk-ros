@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import glob
 import os
 import time
 import unittest
@@ -40,33 +39,12 @@ import grpc
 @launch_testing.markers.keep_alive
 def generate_test_description():
     aquarium_prefix = get_package_prefix('aquarium')
-    aquarium_share = get_package_share_directory('aquarium')
+    aquarium_tests_share = get_package_share_directory('aquarium_tests')
     ros_distro = os.environ.get('ROS_DISTRO', 'lyrical')
 
     env_vars = os.environ.copy()
     env_vars['RMW_IMPLEMENTATION'] = 'rmw_zenoh_cpp'
     env_vars['RCUTILS_LOG_SEVERITY_THRESHOLD'] = 'DEBUG'
-
-    # Ensure installed aquarium Python site-packages (containing generated
-    # aquarium.msg / aquarium.srv) precedes any editable venv install.
-    py_dirs = (
-        glob.glob(
-            os.path.join(aquarium_prefix, '**', 'site-packages'),
-            recursive=True,
-        )
-        + glob.glob(
-            os.path.join(aquarium_prefix, '**', 'dist-packages'),
-            recursive=True,
-        )
-    )
-    if py_dirs:
-        existing_py = env_vars.get('PYTHONPATH', '')
-        prefix_py = os.pathsep.join(py_dirs)
-        env_vars['PYTHONPATH'] = (
-            f'{prefix_py}{os.pathsep}{existing_py}'
-            if existing_py
-            else prefix_py
-        )
 
     # 1. Boot Zenoh Router
     zenoh_router = ExecuteProcess(
@@ -78,7 +56,7 @@ def generate_test_description():
 
     # 2. Boot dummy ROS 2 server
     dummy_server_path = os.path.join(
-        aquarium_share, 'test', 'dummy_camera_server.py'
+        aquarium_tests_share, 'test', 'dummy_camera_server.py'
     )
     ros_server = ExecuteProcess(
         cmd=['python3', '-u', dummy_server_path],
@@ -92,7 +70,7 @@ def generate_test_description():
         aquarium_prefix, 'lib', 'aquarium', 'aquarium_gateway'
     )
     config_path = os.path.join(
-        aquarium_share, 'test', 'test_complex_types.yaml'
+        aquarium_tests_share, 'test', 'test_complex_types.yaml'
     )
 
     gateway = ExecuteProcess(
@@ -133,7 +111,7 @@ class TestComplexTypes(unittest.TestCase):
 
         # 1. TestCameraConfig
         msg = file_proto.message_type.add()
-        msg.name = "aquarium_msg_TestCameraConfig"
+        msg.name = "aquarium_tests_msg_TestCameraConfig"
         f = msg.field.add()
         f.name = "trigger_mode"
         f.number = 1
@@ -148,7 +126,7 @@ class TestComplexTypes(unittest.TestCase):
 
         # 2. TestStorageLocation
         msg = file_proto.message_type.add()
-        msg.name = "aquarium_msg_TestStorageLocation"
+        msg.name = "aquarium_tests_msg_TestStorageLocation"
         f = msg.field.add()
         f.name = "store"
         f.number = 1
@@ -162,7 +140,7 @@ class TestComplexTypes(unittest.TestCase):
 
         # 3. TestSensorImage
         msg = file_proto.message_type.add()
-        msg.name = "aquarium_msg_TestSensorImage"
+        msg.name = "aquarium_tests_msg_TestSensorImage"
         f = msg.field.add()
         f.name = "sensor_id"
         f.number = 1
@@ -181,12 +159,12 @@ class TestComplexTypes(unittest.TestCase):
 
         # 4. TestCaptureResult (nested)
         msg = file_proto.message_type.add()
-        msg.name = "aquarium_msg_TestCaptureResult"
+        msg.name = "aquarium_tests_msg_TestCaptureResult"
         f = msg.field.add()
         f.name = "images"
         f.number = 1
         f.type = descriptor_pb2.FieldDescriptorProto.TYPE_MESSAGE
-        f.type_name = ".ai.intrinsic.aquarium_msg_TestSensorImage"
+        f.type_name = ".ai.intrinsic.aquarium_tests_msg_TestSensorImage"
         f.label = descriptor_pb2.FieldDescriptorProto.LABEL_REPEATED
 
         # 5. TestCaptureParams (Request)
@@ -196,7 +174,7 @@ class TestComplexTypes(unittest.TestCase):
         f.name = "camera_config"
         f.number = 1
         f.type = descriptor_pb2.FieldDescriptorProto.TYPE_MESSAGE
-        f.type_name = ".ai.intrinsic.aquarium_msg_TestCameraConfig"
+        f.type_name = ".ai.intrinsic.aquarium_tests_msg_TestCameraConfig"
         f.label = descriptor_pb2.FieldDescriptorProto.LABEL_OPTIONAL
 
         f = msg.field.add()
@@ -209,7 +187,7 @@ class TestComplexTypes(unittest.TestCase):
         f.name = "capture_result_location"
         f.number = 3
         f.type = descriptor_pb2.FieldDescriptorProto.TYPE_MESSAGE
-        f.type_name = ".ai.intrinsic.aquarium_msg_TestStorageLocation"
+        f.type_name = ".ai.intrinsic.aquarium_tests_msg_TestStorageLocation"
         f.label = descriptor_pb2.FieldDescriptorProto.LABEL_REPEATED
 
         # 6. TestCaptureResult (Response)
@@ -225,14 +203,14 @@ class TestComplexTypes(unittest.TestCase):
         f.name = "capture_result"
         f.number = 2
         f.type = descriptor_pb2.FieldDescriptorProto.TYPE_MESSAGE
-        f.type_name = ".ai.intrinsic.aquarium_msg_TestCaptureResult"
+        f.type_name = ".ai.intrinsic.aquarium_tests_msg_TestCaptureResult"
         f.label = descriptor_pb2.FieldDescriptorProto.LABEL_OPTIONAL
 
         f = msg.field.add()
         f.name = "capture_result_location"
         f.number = 3
         f.type = descriptor_pb2.FieldDescriptorProto.TYPE_MESSAGE
-        f.type_name = ".ai.intrinsic.aquarium_msg_TestStorageLocation"
+        f.type_name = ".ai.intrinsic.aquarium_tests_msg_TestStorageLocation"
         f.label = descriptor_pb2.FieldDescriptorProto.LABEL_OPTIONAL
 
         pool = descriptor_pool.Default()

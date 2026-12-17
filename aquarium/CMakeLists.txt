@@ -44,7 +44,8 @@ add_library(aquarium_gateway_serialization STATIC
   src/gateway/serialization.cpp
 )
 target_include_directories(aquarium_gateway_serialization PUBLIC
-  ${CMAKE_CURRENT_SOURCE_DIR}/include
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
 )
 target_link_libraries(aquarium_gateway_serialization
   PUBLIC
@@ -103,14 +104,8 @@ target_link_libraries(aquarium_setup_assistant
   yaml-cpp
 )
 
-# Python CLI package, packaged resources/templates, and executable wrappers
+# Python CLI package and executable wrappers
 ament_python_install_package(${PROJECT_NAME})
-
-install(DIRECTORY
-  aquarium/resources
-  aquarium/templates
-  DESTINATION "${PYTHON_INSTALL_DIR}/${PROJECT_NAME}"
-)
 
 install(PROGRAMS
   scripts/aquarium
@@ -122,111 +117,17 @@ install(PROGRAMS
 )
 
 if(BUILD_TESTING)
-  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  # Tests requiring generated ROS interfaces live in sibling package
+  # aquarium_tests.
   find_package(ament_cmake_gtest REQUIRED)
   find_package(ament_cmake_pytest REQUIRED)
-  find_package(builtin_interfaces REQUIRED)
   find_package(control_msgs REQUIRED)
   find_package(geometry_msgs REQUIRED)
   find_package(launch_testing_ament_cmake REQUIRED)
   find_package(nav_msgs REQUIRED)
   find_package(rmw REQUIRED)
-  find_package(rosidl_default_generators REQUIRED)
   find_package(sensor_msgs REQUIRED)
-  find_package(std_msgs REQUIRED)
   find_package(tf2_msgs REQUIRED)
-
-  # Locate sdk_version.json from intrinsic_sdk_bundle_library_py via ament_index
-  set(SDK_VERSION_JSON_FILE "")
-  ament_index_get_prefix_path(ament_prefixes)
-  foreach(prefix IN LISTS ament_prefixes)
-    set(sdk_pkg_share "${prefix}/share/intrinsic_sdk_bundle_library_py")
-    set(candidate "${sdk_pkg_share}/resource/sdk_version.json")
-    if(EXISTS "${candidate}")
-      set(SDK_VERSION_JSON_FILE "${candidate}")
-      break()
-    endif()
-  endforeach()
-  if(NOT SDK_VERSION_JSON_FILE)
-    message(FATAL_ERROR "Could not find sdk_version.json via ament_index")
-  endif()
-
-  file(READ "${SDK_VERSION_JSON_FILE}" sdk_version_json)
-  string(JSON sdk_version GET ${sdk_version_json} "sdk_version")
-  string(JSON sdk_checksum GET ${sdk_version_json} "sdk_checksum")
-
-  include(FetchContent)
-  FetchContent_Declare(
-    intrinsic_sdk_protos_fetch
-    URL https://github.com/intrinsic-ai/sdk/archive/refs/tags/${sdk_version}.tar.gz
-    URL_HASH ${sdk_checksum}
-    DOWNLOAD_EXTRACT_TIMESTAMP FALSE
-  )
-  FetchContent_GetProperties(intrinsic_sdk_protos_fetch)
-  if(NOT intrinsic_sdk_protos_fetch_POPULATED)
-    FetchContent_MakeAvailable(intrinsic_sdk_protos_fetch)
-  endif()
-
-  set(CAMERA_PROTO_REL "intrinsic/perception/proto/v1/camera_service.proto")
-  set(CAMERA_SERVICE_PROTO_PATH
-    "${intrinsic_sdk_protos_fetch_SOURCE_DIR}/${CAMERA_PROTO_REL}"
-  )
-  set(PERCEPTION_GEN_OUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated_perception")
-  file(REMOVE_RECURSE "${PERCEPTION_GEN_OUT_DIR}")
-
-  execute_process(
-    COMMAND ${CMAKE_COMMAND} -E env
-      "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}:$ENV{PYTHONPATH}"
-      ${Python3_EXECUTABLE}
-      "${CMAKE_CURRENT_SOURCE_DIR}/scripts/aquarium"
-      generate ros
-      --service CameraService
-      --proto_path "${CAMERA_SERVICE_PROTO_PATH}"
-      --output_path "${PERCEPTION_GEN_OUT_DIR}"
-      --single_package "${PROJECT_NAME}"
-      --target_package demo_camera_driver
-      --target_node camera_driver_node
-    RESULT_VARIABLE GEN_RESULT
-    OUTPUT_VARIABLE GEN_OUT
-    ERROR_VARIABLE GEN_ERR
-  )
-  if(NOT GEN_RESULT EQUAL 0)
-    message(STATUS "Generator stdout: ${GEN_OUT}")
-    message(STATUS "Generator stderr: ${GEN_ERR}")
-    message(
-      FATAL_ERROR "Failed to generate perception ROS interfaces for testing"
-    )
-  endif()
-
-  set(PERCEPTION_BASE_DIR "${PERCEPTION_GEN_OUT_DIR}/${PROJECT_NAME}")
-  file(GLOB PERCEPTION_MSG_FILES "${PERCEPTION_BASE_DIR}/msg/*.msg")
-  file(GLOB PERCEPTION_SRV_FILES "${PERCEPTION_BASE_DIR}/srv/*.srv")
-  set(PERCEPTION_ROSIDL_FILES)
-  foreach(idl_file ${PERCEPTION_MSG_FILES} ${PERCEPTION_SRV_FILES})
-    file(RELATIVE_PATH rel_path "${PERCEPTION_BASE_DIR}" "${idl_file}")
-    list(APPEND PERCEPTION_ROSIDL_FILES "${PERCEPTION_BASE_DIR}:${rel_path}")
-  endforeach()
-
-  rosidl_generate_interfaces(${PROJECT_NAME}
-    "${CMAKE_CURRENT_SOURCE_DIR}/test:msg/TestCameraConfig.msg"
-    "${CMAKE_CURRENT_SOURCE_DIR}/test:msg/TestStorageLocation.msg"
-    "${CMAKE_CURRENT_SOURCE_DIR}/test:msg/TestSensorImage.msg"
-    "${CMAKE_CURRENT_SOURCE_DIR}/test:msg/TestCaptureResult.msg"
-    "${CMAKE_CURRENT_SOURCE_DIR}/test:srv/TestCapture.srv"
-    ${PERCEPTION_ROSIDL_FILES}
-    DEPENDENCIES
-      builtin_interfaces
-      geometry_msgs
-      std_msgs
-    SKIP_GROUP_MEMBERSHIP_CHECK
-  )
-
-  rosidl_get_typesupport_target(cpp_typesupport_target
-    ${PROJECT_NAME} rosidl_typesupport_cpp
-  )
-  rosidl_get_typesupport_target(c_typesupport_target
-    ${PROJECT_NAME} rosidl_typesupport_c
-  )
 
   ament_add_gtest(test_serialization
     test/test_serialization.cpp
@@ -256,29 +157,6 @@ if(BUILD_TESTING)
     nav_msgs::nav_msgs__rosidl_generator_c
     nav_msgs::nav_msgs__rosidl_typesupport_c
     ${nav_msgs_TARGETS}
-  )
-
-  ament_add_gtest(test_perception_serialization
-    test/test_perception_serialization.cpp
-  )
-  target_include_directories(test_perception_serialization PRIVATE
-    ${CMAKE_CURRENT_BINARY_DIR}
-    ${CMAKE_CURRENT_BINARY_DIR}/test
-  )
-  protobuf_generate(
-    TARGET test_perception_serialization
-    PROTOS test/test_perception_messages.proto
-  )
-  target_link_libraries(test_perception_serialization
-    aquarium_gateway_serialization
-    rclcpp::rclcpp
-    rmw::rmw
-    intrinsic_sdk_cmake::intrinsic_sdk_cmake
-    ${cpp_typesupport_target}
-    ${c_typesupport_target}
-    ${builtin_interfaces_TARGETS}
-    ${geometry_msgs_TARGETS}
-    ${std_msgs_TARGETS}
   )
 
   ament_add_gtest(test_action_gateway
@@ -344,12 +222,10 @@ if(BUILD_TESTING)
   endif()
 
   install(FILES
-    test/dummy_camera_server.py
     test/dummy_grpc_server.py
     test/test_aquarium_add_two_ints.yaml
     test/test_aquarium_chatter.yaml
     test/test_aquarium_parallel_gripper_command.yaml
-    test/test_complex_types.yaml
     test/test_selection.yaml
     DESTINATION share/${PROJECT_NAME}/test
   )
@@ -374,20 +250,28 @@ if(BUILD_TESTING)
     TARGET test_add_two_ints_node
     TIMEOUT 60
   )
-  add_launch_test(test/test_complex_types.py
-    TARGET test_complex_types
-    TIMEOUT 120
-  )
   set_tests_properties(
     test_add_two_ints_skill
     test_topic_subscription_skill
     test_live_introspection_launch
     test_assistant_run
     test_add_two_ints_node
-    test_complex_types
     PROPERTIES RUN_SERIAL TRUE
   )
 endif()
+
+install(DIRECTORY
+  include/
+  DESTINATION include/${PROJECT_NAME}
+)
+
+install(TARGETS
+  aquarium_gateway_serialization
+  EXPORT export_${PROJECT_NAME}
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin
+)
 
 install(TARGETS
   aquarium_gateway
@@ -396,6 +280,9 @@ install(TARGETS
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION lib/${PROJECT_NAME}
 )
+
+ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
+ament_export_dependencies(type_description_interfaces intrinsic_sdk_cmake)
 
 install(DIRECTORY
   examples

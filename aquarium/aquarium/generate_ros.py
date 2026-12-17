@@ -440,7 +440,7 @@ def find_bazel_workspace_root(start_path):
 
   parts = curr.split(os.sep)
   if 'intrinsic' in parts:
-    idx = parts.index('intrinsic')
+    idx = len(parts) - 1 - parts[::-1].index('intrinsic')
     fallback_path = os.sep.join(parts[:idx])
     return fallback_path if fallback_path else '/'
 

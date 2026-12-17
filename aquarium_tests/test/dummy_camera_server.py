@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from aquarium.msg import TestCaptureResult, TestSensorImage
-from aquarium.srv import TestCapture
+from aquarium_tests.msg import TestCaptureResult, TestSensorImage
+from aquarium_tests.srv import TestCapture
 import rclpy
 from rclpy.node import Node
 

@@ -61,6 +61,7 @@ RUN \
     && rosdep update --rosdistro ${ROS_DISTRO} \
     && cd /opt/intrinsic/intrinsic_sdk_cmake \
     && touch src/intrinsic_sdk_ros/aquarium/COLCON_IGNORE \
+    && touch src/intrinsic_sdk_ros/aquarium_tests/COLCON_IGNORE \
     && touch src/intrinsic_sdk_ros/intrinsic_sdk/COLCON_IGNORE \
     && touch src/intrinsic_sdk_ros/intrinsic_sdk_ros/COLCON_IGNORE \
     && rosdep install \
@@ -122,6 +123,7 @@ RUN \
     && rosdep update --rosdistro ${ROS_DISTRO} \
     && cd /opt/intrinsic/intrinsic_sdk_cmake \
     && touch src/intrinsic_sdk_ros/aquarium/COLCON_IGNORE \
+    && touch src/intrinsic_sdk_ros/aquarium_tests/COLCON_IGNORE \
     && touch src/intrinsic_sdk_ros/intrinsic_sdk/COLCON_IGNORE \
     && touch src/intrinsic_sdk_ros/intrinsic_sdk_ros/COLCON_IGNORE \
     && rosdep install \
@@ -139,6 +141,7 @@ RUN \
     && ccache -z \
     && cd /opt/intrinsic/intrinsic_sdk_cmake \
     && touch src/intrinsic_sdk_ros/aquarium/COLCON_IGNORE \
+    && touch src/intrinsic_sdk_ros/aquarium_tests/COLCON_IGNORE \
     && touch src/intrinsic_sdk_ros/intrinsic_sdk/COLCON_IGNORE \
     && touch src/intrinsic_sdk_ros/intrinsic_sdk_ros/COLCON_IGNORE \
     && colcon build \

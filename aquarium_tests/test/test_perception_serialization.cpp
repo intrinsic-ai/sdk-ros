@@ -24,12 +24,12 @@
 #include "test_perception_messages.pb.h"
 
 // Official ROS 2 Headers (C++)
-#include "aquarium/srv/capture.hpp"
+#include "aquarium_tests/srv/capture.hpp"
 
 // Official ROS 2 Headers (C)
-#include "aquarium/srv/detail/capture__functions.h"
-#include "aquarium/srv/detail/capture__struct.h"
-#include "aquarium/srv/detail/capture__type_support.h"
+#include "aquarium_tests/srv/detail/capture__functions.h"
+#include "aquarium_tests/srv/detail/capture__struct.h"
+#include "aquarium_tests/srv/detail/capture__type_support.h"
 
 using namespace aquarium_gateway;
 
@@ -181,24 +181,28 @@ void VerifySerialization(
 // Declare extern C typesupport getters for Capture
 extern "C" {
 const rosidl_message_type_support_t*
-rosidl_typesupport_c__get_message_type_support_handle__aquarium__srv__Capture_Request();
+rosidl_typesupport_c__get_message_type_support_handle__aquarium_tests__srv__Capture_Request();
 
 const rosidl_runtime_c__type_description__TypeDescription*
-aquarium__srv__Capture_Request__get_type_description(
+aquarium_tests__srv__Capture_Request__get_type_description(
     const rosidl_message_type_support_t*);
 
-bool aquarium__srv__Capture_Request__init(aquarium__srv__Capture_Request*);
-void aquarium__srv__Capture_Request__fini(aquarium__srv__Capture_Request*);
+bool aquarium_tests__srv__Capture_Request__init(
+    aquarium_tests__srv__Capture_Request*);
+void aquarium_tests__srv__Capture_Request__fini(
+    aquarium_tests__srv__Capture_Request*);
 
 const rosidl_message_type_support_t*
-rosidl_typesupport_c__get_message_type_support_handle__aquarium__srv__Capture_Response();
+rosidl_typesupport_c__get_message_type_support_handle__aquarium_tests__srv__Capture_Response();
 
 const rosidl_runtime_c__type_description__TypeDescription*
-aquarium__srv__Capture_Response__get_type_description(
+aquarium_tests__srv__Capture_Response__get_type_description(
     const rosidl_message_type_support_t*);
 
-bool aquarium__srv__Capture_Response__init(aquarium__srv__Capture_Response*);
-void aquarium__srv__Capture_Response__fini(aquarium__srv__Capture_Response*);
+bool aquarium_tests__srv__Capture_Response__init(
+    aquarium_tests__srv__Capture_Response*);
+void aquarium_tests__srv__Capture_Response__fini(
+    aquarium_tests__srv__Capture_Response*);
 }
 
 class PerceptionSerializationTest : public ::testing::Test {};
@@ -207,18 +211,20 @@ TEST_F(PerceptionSerializationTest, CaptureRequest_Empty) {
   test_perception_messages::CaptureRequest proto_msg;
   // Leave everything empty
 
-  aquarium::srv::Capture_Request cpp_msg;
+  aquarium_tests::srv::Capture_Request cpp_msg;
   // Leave everything empty
 
-  auto c_type_desc = aquarium__srv__Capture_Request__get_type_description(NULL);
+  auto c_type_desc =
+      aquarium_tests__srv__Capture_Request__get_type_description(NULL);
   auto ts =
-      rosidl_typesupport_c__get_message_type_support_handle__aquarium__srv__Capture_Request();
+      rosidl_typesupport_c__get_message_type_support_handle__aquarium_tests__srv__Capture_Request();
 
   VerifySerialization<test_perception_messages::CaptureRequest,
-                      aquarium::srv::Capture_Request,
-                      aquarium__srv__Capture_Request>(
-      proto_msg, cpp_msg, c_type_desc, ts, aquarium__srv__Capture_Request__init,
-      aquarium__srv__Capture_Request__fini);
+                      aquarium_tests::srv::Capture_Request,
+                      aquarium_tests__srv__Capture_Request>(
+      proto_msg, cpp_msg, c_type_desc, ts,
+      aquarium_tests__srv__Capture_Request__init,
+      aquarium_tests__srv__Capture_Request__fini);
 }
 
 TEST_F(PerceptionSerializationTest, CaptureRequest_Full) {
@@ -290,32 +296,32 @@ TEST_F(PerceptionSerializationTest, CaptureRequest_Full) {
   proto_msg.mutable_context()->set_executive_plan_id(456);
 
   // Populate corresponding C++ message
-  aquarium::srv::Capture_Request cpp_msg;
+  aquarium_tests::srv::Capture_Request cpp_msg;
 
   // 1. CameraConfig
   cpp_msg.camera_config.identifier.genicam.device_id = "camera_left";
 
-  aquarium::msg::CameraSetting cpp_setting;
+  aquarium_tests::msg::CameraSetting cpp_setting;
   cpp_setting.name = "ExposureAuto";
   cpp_setting.enumeration_value = "Off";
   cpp_msg.camera_config.camera_settings.push_back(cpp_setting);
 
-  aquarium::msg::CameraSetting cpp_setting2;
+  aquarium_tests::msg::CameraSetting cpp_setting2;
   cpp_setting2.name = "ExposureTime";
   cpp_setting2.float_value = 10000.0;
   cpp_msg.camera_config.camera_settings.push_back(cpp_setting2);
 
-  aquarium::msg::CameraSetting cpp_setting3;
+  aquarium_tests::msg::CameraSetting cpp_setting3;
   cpp_setting3.name = "Gain";
   cpp_setting3.integer_value = 12;
   cpp_msg.camera_config.camera_settings.push_back(cpp_setting3);
 
-  aquarium::msg::CameraSetting cpp_setting4;
+  aquarium_tests::msg::CameraSetting cpp_setting4;
   cpp_setting4.name = "ReverseX";
   cpp_setting4.bool_value = true;
   cpp_msg.camera_config.camera_settings.push_back(cpp_setting4);
 
-  aquarium::msg::SensorConfig cpp_sensor_config;
+  aquarium_tests::msg::SensorConfig cpp_sensor_config;
   cpp_sensor_config.id = 0;
 
   geometry_msgs::msg::Pose cpp_pose;
@@ -328,7 +334,7 @@ TEST_F(PerceptionSerializationTest, CaptureRequest_Full) {
   cpp_pose.orientation.w = 1.0;
   cpp_sensor_config.camera_t_sensor.push_back(cpp_pose);
 
-  aquarium::msg::CameraParams cpp_params;
+  aquarium_tests::msg::CameraParams cpp_params;
   cpp_params.intrinsic_params.focal_length_x = 500.0;
   cpp_params.intrinsic_params.focal_length_y = 500.0;
   cpp_params.intrinsic_params.principal_point_x = 320.0;
@@ -348,10 +354,10 @@ TEST_F(PerceptionSerializationTest, CaptureRequest_Full) {
   cpp_msg.sensor_ids.push_back(1);
 
   // 4. Post processing map
-  aquarium::msg::SensorImagePostProcessingMap cpp_map_entry;
+  aquarium_tests::msg::SensorImagePostProcessingMap cpp_map_entry;
   cpp_map_entry.first = 0;
 
-  aquarium::msg::CropOptions cpp_crop;
+  aquarium_tests::msg::CropOptions cpp_crop;
   cpp_crop.origin_x = 10;
   cpp_crop.origin_y = 20;
   cpp_crop.dimensions.cols = 100;
@@ -361,45 +367,47 @@ TEST_F(PerceptionSerializationTest, CaptureRequest_Full) {
   cpp_msg.post_processing_by_sensor_id.push_back(cpp_map_entry);
 
   // 5. Capture result location
-  aquarium::msg::StorageLocation cpp_loc;
+  aquarium_tests::msg::StorageLocation cpp_loc;
   cpp_loc.store = "my_store";
   cpp_loc.key = "my_key";
   cpp_msg.capture_result_location.push_back(cpp_loc);
 
   // 6. Context
-  aquarium::msg::Context cpp_ctx;
+  aquarium_tests::msg::Context cpp_ctx;
   cpp_ctx.skill_id = 123;
   cpp_ctx.executive_plan_id = 456;
   cpp_msg.context.push_back(cpp_ctx);
 
-  auto c_type_desc = aquarium__srv__Capture_Request__get_type_description(NULL);
+  auto c_type_desc =
+      aquarium_tests__srv__Capture_Request__get_type_description(NULL);
   auto ts =
-      rosidl_typesupport_c__get_message_type_support_handle__aquarium__srv__Capture_Request();
+      rosidl_typesupport_c__get_message_type_support_handle__aquarium_tests__srv__Capture_Request();
 
   VerifySerialization<test_perception_messages::CaptureRequest,
-                      aquarium::srv::Capture_Request,
-                      aquarium__srv__Capture_Request>(
-      proto_msg, cpp_msg, c_type_desc, ts, aquarium__srv__Capture_Request__init,
-      aquarium__srv__Capture_Request__fini);
+                      aquarium_tests::srv::Capture_Request,
+                      aquarium_tests__srv__Capture_Request>(
+      proto_msg, cpp_msg, c_type_desc, ts,
+      aquarium_tests__srv__Capture_Request__init,
+      aquarium_tests__srv__Capture_Request__fini);
 }
 
 TEST_F(PerceptionSerializationTest, CaptureResponse_Empty) {
   test_perception_messages::CaptureResponse proto_msg;
   // Leave empty (oneof is not set)
 
-  aquarium::srv::Capture_Response cpp_msg;
+  aquarium_tests::srv::Capture_Response cpp_msg;
 
   auto c_type_desc =
-      aquarium__srv__Capture_Response__get_type_description(NULL);
+      aquarium_tests__srv__Capture_Response__get_type_description(NULL);
   auto ts =
-      rosidl_typesupport_c__get_message_type_support_handle__aquarium__srv__Capture_Response();
+      rosidl_typesupport_c__get_message_type_support_handle__aquarium_tests__srv__Capture_Response();
 
   VerifySerialization<test_perception_messages::CaptureResponse,
-                      aquarium::srv::Capture_Response,
-                      aquarium__srv__Capture_Response>(
+                      aquarium_tests::srv::Capture_Response,
+                      aquarium_tests__srv__Capture_Response>(
       proto_msg, cpp_msg, c_type_desc, ts,
-      aquarium__srv__Capture_Response__init,
-      aquarium__srv__Capture_Response__fini);
+      aquarium_tests__srv__Capture_Response__init,
+      aquarium_tests__srv__Capture_Response__fini);
 }
 
 TEST_F(PerceptionSerializationTest, CaptureResponse_Result) {
@@ -421,15 +429,15 @@ TEST_F(PerceptionSerializationTest, CaptureResponse_Result) {
   img->mutable_buffer()->set_data(data, sizeof(data));
 
   // Populate corresponding C++ message
-  aquarium::srv::Capture_Response cpp_msg;
+  aquarium_tests::srv::Capture_Response cpp_msg;
   cpp_msg.capture_result.capture_at.sec = 1717171717;
   cpp_msg.capture_result.capture_at.nanosec = 123456;
 
-  aquarium::msg::SensorImage cpp_img;
+  aquarium_tests::msg::SensorImage cpp_img;
   cpp_img.acquisition_time.sec = 1717171717;
   cpp_img.acquisition_time.nanosec = 123456;
 
-  aquarium::msg::Dimensions cpp_dims;
+  aquarium_tests::msg::Dimensions cpp_dims;
   cpp_dims.cols = 2;
   cpp_dims.rows = 2;
   cpp_img.buffer.dimensions.push_back(cpp_dims);
@@ -440,14 +448,14 @@ TEST_F(PerceptionSerializationTest, CaptureResponse_Result) {
   cpp_msg.capture_result.sensor_images.push_back(cpp_img);
 
   auto c_type_desc =
-      aquarium__srv__Capture_Response__get_type_description(NULL);
+      aquarium_tests__srv__Capture_Response__get_type_description(NULL);
   auto ts =
-      rosidl_typesupport_c__get_message_type_support_handle__aquarium__srv__Capture_Response();
+      rosidl_typesupport_c__get_message_type_support_handle__aquarium_tests__srv__Capture_Response();
 
   VerifySerialization<test_perception_messages::CaptureResponse,
-                      aquarium::srv::Capture_Response,
-                      aquarium__srv__Capture_Response>(
+                      aquarium_tests::srv::Capture_Response,
+                      aquarium_tests__srv__Capture_Response>(
       proto_msg, cpp_msg, c_type_desc, ts,
-      aquarium__srv__Capture_Response__init,
-      aquarium__srv__Capture_Response__fini);
+      aquarium_tests__srv__Capture_Response__init,
+      aquarium_tests__srv__Capture_Response__fini);
 }

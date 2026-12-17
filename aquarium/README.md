@@ -62,7 +62,8 @@ This produces two bundles in `build/aquarium_images/` ready for sideloading with
   translation server and C++ `aquarium_setup_assistant` terminal UI.
 * [**`examples/`**](examples): Example configurations and launch files (see
   [`examples/robotiq/README.md`](examples/robotiq/README.md)).
-* [**`test/`**](test): Unit and integration test suite.
+* [**`test/`**](test): Unit and integration test suite (tests requiring
+  generated ROS interfaces live in sibling package `../aquarium_tests`).
 * [**`docs/`**](docs): Usage, configuration, and architecture documentation.
 
 ## Documentation
