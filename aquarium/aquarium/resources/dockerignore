@@ -16,6 +16,9 @@ build/*
 !build/aquarium_images/
 build/aquarium_images/*.tar
 build/aquarium_images/**/*.tar
+build/aquarium_images/*.desc
+build/aquarium_images/**/*.desc
+build/aquarium_images/**/*.pbbin
 install/
 log/
 *_venv/

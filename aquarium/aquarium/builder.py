@@ -18,6 +18,7 @@ import os
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 import yaml
 
 from .codegen_intrinsic import run_generate
@@ -32,6 +33,83 @@ from .workspace import find_sdk_ros_dir
 from .workspace import find_workspace_dir
 from .workspace import get_inbuild_path
 from .workspace import get_intrinsic_proto_desc_path
+
+
+_UNDERLAY_DEP_TAGS = (
+    'build_depend',
+    'build_export_depend',
+    'buildtool_depend',
+    'buildtool_export_depend',
+    'depend',
+    'exec_depend',
+    'run_depend',
+)
+
+
+def _find_package_closure(sdk_ros_dir, root_package='intrinsic_sdk_cmake'):
+  """Return top-level entry names in root_package's local dependency closure."""
+  packages = {}
+  for entry in sorted(os.listdir(sdk_ros_dir)):
+    entry_path = os.path.join(sdk_ros_dir, entry)
+    if not os.path.isdir(entry_path) or os.path.exists(
+        os.path.join(entry_path, 'COLCON_IGNORE')
+    ):
+      continue
+    pkg_xml = os.path.join(entry_path, 'package.xml')
+    if not os.path.isfile(pkg_xml):
+      continue
+    try:
+      root = ET.parse(pkg_xml).getroot()
+    except (ET.ParseError, OSError):
+      continue
+    name_el = root.find('name')
+    if name_el is None or not name_el.text or not name_el.text.strip():
+      continue
+    deps = set()
+    for tag in _UNDERLAY_DEP_TAGS:
+      for dep_el in root.findall(tag):
+        if dep_el.text and dep_el.text.strip():
+          deps.add(dep_el.text.strip())
+    packages[name_el.text.strip()] = (entry, deps)
+
+  if root_package not in packages:
+    return None
+
+  keep_entries = set()
+  visited = set()
+  stack = [root_package]
+  while stack:
+    pkg = stack.pop()
+    if pkg in visited or pkg not in packages:
+      continue
+    visited.add(pkg)
+    entry, deps = packages[pkg]
+    keep_entries.add(entry)
+    stack.extend(deps - visited)
+  return keep_entries
+
+
+def write_underlay_ignorefile(
+    base_ignorefile, out_path, workspace_dir, sdk_ros_rel
+):
+  """Write a dockerignore excluding sdk-ros entries outside the SDK closure."""
+  with open(base_ignorefile, 'r', encoding='utf-8') as f:
+    lines = f.read().splitlines()
+
+  sdk_ros_abs = os.path.join(workspace_dir, sdk_ros_rel)
+  keep_entries = (
+      _find_package_closure(sdk_ros_abs) if os.path.isdir(sdk_ros_abs) else None
+  )
+  lines.extend(['', '# Underlay cache hygiene', '**/__pycache__/', '**/*.pyc'])
+  if keep_entries is not None:
+    sdk_ros_posix = sdk_ros_rel.replace(os.sep, '/').strip('/')
+    for entry in sorted(os.listdir(sdk_ros_abs)):
+      if entry == '.git' or entry in keep_entries:
+        continue
+      lines.append(f'{sdk_ros_posix}/{entry}')
+
+  with open(out_path, 'w', encoding='utf-8') as f:
+    f.write('\n'.join(lines) + '\n')
 
 
 def _get_clean_env():
@@ -109,6 +187,15 @@ def run_build(config_path, privileged=False, no_cache=False):
   service_manifest_rel = os.path.relpath(service_manifest_path, workspace_dir)
 
   ignorefile_rel = os.path.join(output_dir_rel, 'dockerignore')
+  underlay_ignorefile_rel = os.path.join(
+      output_dir_rel, 'dockerignore.underlay'
+  )
+  write_underlay_ignorefile(
+      os.path.join(output_dir, 'dockerignore'),
+      os.path.join(output_dir, 'dockerignore.underlay'),
+      workspace_dir,
+      sdk_ros_rel,
+  )
   dockerfile_service_rel = os.path.join(output_dir_rel, 'Dockerfile.service')
   dockerfile_skill_rel = os.path.join(output_dir_rel, 'Dockerfile.skill')
   dockerfile_underlay_rel = os.path.join(output_dir_rel, 'Dockerfile.underlay')
@@ -140,93 +227,46 @@ def run_build(config_path, privileged=False, no_cache=False):
         'docker.io/library/ros:lyrical-ros-core',
     ])
 
-  # 1. Build underlay dependencies image if missing or --no-cache
-  underlay_deps_found = False
-  if not no_cache:
-    underlay_deps_check = subprocess.run(
-        [
-            'buildah',
-            'inspect',
-            '--type',
-            'image',
-            'aquarium-sdk-underlay-deps:latest',
-        ],
-        env=_get_clean_env(),
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-    underlay_deps_found = underlay_deps_check.returncode == 0
+  # 1. Build underlay dependencies image (reuses Buildah layer cache)
+  print(
+      'BUILDER: Building underlay dependencies image'
+      " 'aquarium-sdk-underlay-deps:latest'..."
+  )
+  deps_cmd = ['buildah', 'bud', '--layers']
+  if no_cache:
+    deps_cmd.append('--no-cache')
+  deps_cmd.extend([
+      '--ignorefile',
+      underlay_ignorefile_rel,
+      '--format',
+      'docker',
+      '-t',
+      'aquarium-sdk-underlay-deps:latest',
+      '-f',
+      dockerfile_underlay_deps_rel,
+      '.',
+  ])
+  run_cmd(deps_cmd)
 
-  if not underlay_deps_found:
-    print(
-        'BUILDER: Underlay dependencies image'
-        " 'aquarium-sdk-underlay-deps:latest' not found or --no-cache set."
-        ' Building it...'
-    )
-    deps_cmd = ['buildah', 'bud']
-    if no_cache:
-      deps_cmd.append('--no-cache')
-    deps_cmd.extend([
-        '--ignorefile',
-        ignorefile_rel,
-        '--format',
-        'docker',
-        '-t',
-        'aquarium-sdk-underlay-deps:latest',
-        '-f',
-        dockerfile_underlay_deps_rel,
-        '.',
-    ])
-    run_cmd(deps_cmd)
-  else:
-    print(
-        'BUILDER: Underlay dependencies image'
-        " 'aquarium-sdk-underlay-deps:latest' found."
-    )
-
-  # 2. Build SDK underlay image if missing or --no-cache
-  underlay_found = False
-  if not no_cache:
-    underlay_check = subprocess.run(
-        [
-            'buildah',
-            'inspect',
-            '--type',
-            'image',
-            'aquarium-sdk-underlay:latest',
-        ],
-        env=_get_clean_env(),
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-    underlay_found = underlay_check.returncode == 0
-
-  if not underlay_found:
-    print(
-        "BUILDER: Underlay image 'aquarium-sdk-underlay:latest' not found or"
-        ' --no-cache set. Building it...'
-    )
-    underlay_cmd = ['buildah', 'bud']
-    if no_cache:
-      underlay_cmd.append('--no-cache')
-    underlay_cmd.extend([
-        '--ignorefile',
-        ignorefile_rel,
-        '--format',
-        'docker',
-        '-t',
-        'aquarium-sdk-underlay:latest',
-        '--build-arg',
-        f'SDK_ROS_DIR={sdk_ros_rel}',
-        '-f',
-        dockerfile_underlay_rel,
-        '.',
-    ])
-    run_cmd(underlay_cmd)
-  else:
-    print("BUILDER: Underlay image 'aquarium-sdk-underlay:latest' found.")
+  # 2. Build SDK underlay image (reuses Buildah layer cache)
+  print("BUILDER: Building underlay image 'aquarium-sdk-underlay:latest'...")
+  underlay_cmd = ['buildah', 'bud', '--layers']
+  if no_cache:
+    underlay_cmd.append('--no-cache')
+  underlay_cmd.extend([
+      '--ignorefile',
+      underlay_ignorefile_rel,
+      '--format',
+      'docker',
+      '-t',
+      'aquarium-sdk-underlay:latest',
+      '--build-arg',
+      f'SDK_ROS_DIR={sdk_ros_rel}',
+      '-f',
+      dockerfile_underlay_rel,
+      '.',
+  ])
+  run_cmd(underlay_cmd)
 
   # 3. Generate manifests, entrypoints, and skill sources
   run_generate(config_path, output_dir=output_dir, privileged=privileged)
@@ -256,7 +296,7 @@ def run_build(config_path, privileged=False, no_cache=False):
     )
 
     print(f"BUILDER: Building Service Image '{img_tag}'...")
-    service_build_cmd = ['buildah', 'bud']
+    service_build_cmd = ['buildah', 'bud', '--layers']
     if no_cache:
       service_build_cmd.append('--no-cache')
     service_build_cmd.extend([
@@ -412,7 +452,7 @@ def run_build(config_path, privileged=False, no_cache=False):
       )
       skill_desc_rel = os.path.join(skill_dir_rel, f'{skill}_protos.desc')
 
-      skill_build_cmd = ['buildah', 'bud']
+      skill_build_cmd = ['buildah', 'bud', '--layers']
       if no_cache:
         skill_build_cmd.append('--no-cache')
       skill_build_cmd.extend([

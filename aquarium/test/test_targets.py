@@ -21,6 +21,7 @@ from unittest import mock
 import xml.etree.ElementTree as ET
 
 from aquarium.builder import run_build
+from aquarium.builder import write_underlay_ignorefile
 from aquarium.cli import _generate_entrypoint_content
 from aquarium.cli import _generate_launch_xml_content
 from aquarium.cli import _get_target_image_tags
@@ -1203,6 +1204,62 @@ class TestTargetsConfig(unittest.TestCase):
       finally:
         _sys.modules.pop('runtime_context_pb2', None)
         _sys.modules.pop('demo_nodes_cpp_add_two_ints_server_config_pb2', None)
+
+
+  def test_write_underlay_ignorefile_filters_to_sdk_closure(self):
+    with tempfile.TemporaryDirectory() as tmpdir:
+      sdk_ros = os.path.join(tmpdir, 'src', 'sdk-ros')
+      os.makedirs(sdk_ros)
+      base_ignore = os.path.join(tmpdir, 'dockerignore')
+      with open(base_ignore, 'w', encoding='utf-8') as f:
+        f.write('build/*\n**/.git/\n')
+
+      def make_pkg(name, deps=(), ignored=False):
+        pkg_dir = os.path.join(sdk_ros, name)
+        os.makedirs(pkg_dir)
+        dep_xml = ''.join(f'<{tag}>{dep}</{tag}>' for tag, dep in deps)
+        with open(os.path.join(pkg_dir, 'package.xml'), 'w') as f:
+          f.write(f'<package format="3"><name>{name}</name>{dep_xml}</package>')
+        if ignored:
+          open(os.path.join(pkg_dir, 'COLCON_IGNORE'), 'w').close()
+
+      make_pkg(
+          'intrinsic_sdk_cmake',
+          [('depend', 'dep_a'), ('buildtool_depend', 'dep_b')],
+      )
+      make_pkg('dep_a', [('build_depend', 'dep_c')])
+      make_pkg('dep_b')
+      make_pkg('dep_c')
+      make_pkg('aquarium', [('depend', 'intrinsic_sdk_cmake')])
+      make_pkg('ignored_pkg', ignored=True)
+      with open(os.path.join(sdk_ros, 'README.md'), 'w') as f:
+        f.write('docs\n')
+
+      out_ignore = os.path.join(tmpdir, 'dockerignore.underlay')
+      write_underlay_ignorefile(base_ignore, out_ignore, tmpdir, 'src/sdk-ros')
+      with open(out_ignore, 'r', encoding='utf-8') as f:
+        lines = set(f.read().splitlines())
+
+      self.assertIn('build/*', lines)
+      self.assertIn('**/__pycache__/', lines)
+      self.assertIn('**/*.pyc', lines)
+      self.assertIn('src/sdk-ros/aquarium', lines)
+      self.assertIn('src/sdk-ros/ignored_pkg', lines)
+      self.assertIn('src/sdk-ros/README.md', lines)
+      for keep in ('intrinsic_sdk_cmake', 'dep_a', 'dep_b', 'dep_c'):
+        self.assertNotIn(f'src/sdk-ros/{keep}', lines)
+
+      # Fallback when root package is absent: keep base lines without raising.
+      empty_ws = os.path.join(tmpdir, 'empty')
+      os.makedirs(os.path.join(empty_ws, 'src', 'sdk-ros'))
+      out_fallback = os.path.join(tmpdir, 'dockerignore.fallback')
+      write_underlay_ignorefile(
+          base_ignore, out_fallback, empty_ws, 'src/sdk-ros'
+      )
+      with open(out_fallback, 'r', encoding='utf-8') as f:
+        fb_lines = set(f.read().splitlines())
+      self.assertIn('build/*', fb_lines)
+      self.assertIn('**/__pycache__/', fb_lines)
 
 
 if __name__ == '__main__':
