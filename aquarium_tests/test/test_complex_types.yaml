@@ -1,0 +1,37 @@
+target:
+  type: "node"
+  package: "aquarium_tests"
+  name: "dummy_camera_server.py"
+
+types:
+  - name: "aquarium_tests/msg/TestCameraConfig"
+    fields:
+      - "string trigger_mode"
+      - "double exposure_time"
+  - name: "aquarium_tests/msg/TestStorageLocation"
+    fields:
+      - "string store"
+      - "string key"
+  - name: "aquarium_tests/msg/TestSensorImage"
+    fields:
+      - "int64 sensor_id"
+      - "string frame_id"
+      - "uint8[] data"
+  - name: "aquarium_tests/msg/TestCaptureResult"
+    fields:
+      - "aquarium_tests/msg/TestSensorImage[] images"
+
+interfaces:
+  - internal_interface: "ros_service"
+    internal_name: "/test_capture"
+    internal_type: "aquarium_tests/srv/TestCapture"
+    external_interface: "zenoh_queryable_proto"
+    external_name: "test_capture"
+    external_type: "aquarium_tests.srv.TestCapture"
+    request_fields:
+      - "aquarium_tests/msg/TestCameraConfig camera_config"
+      - "int64[] sensor_ids"
+      - "aquarium_tests/msg/TestStorageLocation[bounded] capture_result_location"
+    response_fields:
+      - "aquarium_tests/msg/TestCaptureResult capture_result"
+      - "aquarium_tests/msg/TestStorageLocation capture_result_location"
