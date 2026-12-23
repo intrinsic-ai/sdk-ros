@@ -21,10 +21,16 @@ ARG BASE_IMAGE_TAG=${TAG}-${ROS_DISTRO}
 # source stage: copy user source code and ignore pre-built underlay packages
 FROM ${REPOSITORY}/intrinsic_sdk_cmake:${BASE_IMAGE_TAG} AS source
 
+ARG ROS_DISTRO=lyrical
 ARG SERVICE_PACKAGE
 # Kept for backwards compatibility with callers passing --build-arg SOURCE_DIR=...
 ARG SOURCE_DIR=src/sdk-ros
 ARG OVERLAY_SOURCE=src
+
+RUN if [ "$ROS_DISTRO" != "jazzy" ] && [ "$ROS_DISTRO" != "lyrical" ]; then \
+        echo "Error: Only ROS_DISTRO=jazzy or ROS_DISTRO=lyrical is supported for services currently." >&2; \
+        exit 1; \
+    fi
 
 WORKDIR /opt/ros/overlay
 ADD ${OVERLAY_SOURCE} /opt/ros/overlay/src
@@ -49,11 +55,6 @@ ARG SERVICE_PACKAGE
 ARG DEPENDENCIES
 ARG ROS_DISTRO=lyrical
 
-RUN if [ "$ROS_DISTRO" != "jazzy" ] && [ "$ROS_DISTRO" != "lyrical" ]; then \
-        echo "Error: Only ROS_DISTRO=jazzy or ROS_DISTRO=lyrical is supported for services currently." >&2; \
-        exit 1; \
-    fi
-
 # Install build and run dependencies for the service package(s).
 RUN \
     --mount=type=cache,target=/var/cache/apt,sharing=locked \
@@ -64,7 +65,7 @@ RUN \
     && echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' >/etc/apt/apt.conf.d/keep-cache \
     && apt-get update \
     && (rosdep init || true) \
-    && rosdep update \
+    && rosdep update --rosdistro ${ROS_DISTRO} \
     && cd /opt/ros/overlay \
     && rosdep install \
         --from-paths src \
@@ -93,6 +94,8 @@ RUN \
 # exec_depends stage: capture just the exec depends on top of intrinsic_sdk_cmake_run
 FROM ${REPOSITORY}/intrinsic_sdk_cmake_run:${BASE_IMAGE_TAG} AS exec_depends
 
+ARG ROS_DISTRO=lyrical
+
 COPY --from=source \
     /opt/ros/overlay/src \
     /opt/ros/overlay/src
@@ -106,7 +109,7 @@ RUN \
     && echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' >/etc/apt/apt.conf.d/keep-cache \
     && apt-get update \
     && (rosdep init || true) \
-    && rosdep update \
+    && rosdep update --rosdistro ${ROS_DISTRO} \
     && cd /opt/ros/overlay \
     && rosdep install \
         --from-paths src \
@@ -139,7 +142,7 @@ RUN \
     # Force the legacy internal solver: APT 3.x's default solver3 on Ubuntu 26.04 (Lyrical)
     # can fail with conflicting assignments on dpkg --set-selections + dselect-upgrade.
     && apt-get dselect-upgrade -y -o APT::Solver=internal \
-    && apt-get install -y python3-protobuf ${DEPENDENCIES}
+    && apt-get install -y --no-install-recommends python3-protobuf ${DEPENDENCIES}
 
 COPY --from=build /opt/ros/overlay/install /opt/ros/overlay/install
 

@@ -103,7 +103,6 @@ RUN \
         build-essential \
         ccache \
         git \
-        python3-colcon-common-extensions \
         python3-colcon-mixin \
         python3-vcstool \
     && /usr/sbin/update-ccache-symlinks

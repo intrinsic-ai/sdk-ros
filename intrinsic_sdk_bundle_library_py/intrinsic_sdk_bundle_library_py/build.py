@@ -113,9 +113,9 @@ def run_command(cmd, check=True):
 
 
 def get_sdk_version():
-    version_file = os.path.join(_get_resource_dir(), 'sdk_version.json')
-
+    version_file = 'sdk_version.json'
     try:
+        version_file = os.path.join(_get_resource_dir(), 'sdk_version.json')
         with open(version_file, 'r') as f:
             data = json.load(f)
             return data.get('sdk_version')
@@ -352,6 +352,12 @@ def build_container(args):
             overlay_source = '.'
 
         if source_dir:
+            if args.service_name:
+                print(
+                    'Warning: --source-dir is deprecated and ignored for services; '
+                    'use --overlay-source instead.',
+                    file=sys.stderr,
+                )
             cmd.extend(['--build-arg', f'SOURCE_DIR={source_dir}'])
         if overlay_source:
             cmd.extend(['--build-arg', f'OVERLAY_SOURCE={overlay_source}'])
