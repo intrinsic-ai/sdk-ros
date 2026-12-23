@@ -314,6 +314,9 @@ def build_container(args):
         cmd.extend(['--output', output_arg])
 
         # Build args
+        sdk_version = get_sdk_version()
+        if sdk_version:
+            cmd.extend(['--build-arg', f'TAG={sdk_version}'])
         cmd.extend(['--build-arg', f'ROS_DISTRO={args.ros_distro}'])
         cmd.extend(['--build-arg', f'SKILL_TYPE={args.skill_type}'])
         if args.service_name:

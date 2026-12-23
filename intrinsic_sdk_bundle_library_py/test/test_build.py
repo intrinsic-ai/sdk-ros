@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import argparse
 import os
 import sys
 import unittest
@@ -93,43 +94,62 @@ class TestBuild(unittest.TestCase):
         build.run_command(['ls'])
         mock_run.assert_called_once_with(['ls'], check=True)
 
+    @staticmethod
+    def _make_container_args(**overrides):
+        defaults = {
+            'service_name': None,
+            'service_package': None,
+            'skill_name': None,
+            'skill_package': None,
+            'dockerfile': None,
+            'bundle_dir': './intrinsic_asset_bundles',
+            'builder_name': 'test-builder',
+            'no_cache': False,
+            'keep_builder': False,
+            'ros_distro': 'lyrical',
+            'skill_type': 'cpp',
+            'skill_executable': None,
+            'skill_config': None,
+            'skill_asset_id_org': None,
+            'dependencies': None,
+            'source_dir': None,
+            'overlay_source': None,
+        }
+        defaults.update(overrides)
+        return argparse.Namespace(**defaults)
+
+    @staticmethod
+    def _find_build_cmd(mock_run_command):
+        return next(
+            call[0][0]
+            for call in mock_run_command.call_args_list
+            if call[0][0][:3] == ['docker', 'buildx', 'build']
+        )
+
+    @patch('intrinsic_sdk_bundle_library_py.build.get_sdk_version', return_value='v1.0.0')
+    @patch('os.makedirs')
     @patch('builtins.open', new_callable=mock_open)
     @patch('intrinsic_sdk_bundle_library_py.build.run_command')
-    def test_build_container_skill(self, mock_run_command, mock_file):
-        args = MagicMock()
-        args.service_name = None
-        args.service_package = None
-        args.skill_name = 'test_skill'
-        args.skill_package = 'test_package'
-        args.dockerfile = None
-        args.bundle_dir = './intrinsic_asset_bundles'
-        args.builder_name = 'test-builder'
-        args.no_cache = False
-        args.ros_distro = 'jazzy'
-        args.skill_type = 'python'
-        args.skill_executable = None
-        args.skill_config = None
-        args.skill_asset_id_org = None
-        args.dependencies = None
-
+    def test_build_container_skill(
+        self, mock_run_command, mock_file, mock_makedirs, mock_get_version
+    ):
+        args = self._make_container_args(
+            skill_name='test_skill',
+            skill_package='test_package',
+            ros_distro='jazzy',
+            skill_type='python',
+        )
         mock_run_command.return_value = MagicMock()
 
         build.build_container(args)
 
-        calls = mock_run_command.call_args_list
-        found_build = False
-        for call in calls:
-            args_list = call[0][0]
-            if 'docker' in args_list and 'buildx' in args_list and 'build' in args_list:
-                found_build = True
-                output_idx = args_list.index('--output')
-                output_val = args_list[output_idx + 1]
-                self.assertIn(
-                    'dest=./intrinsic_asset_bundles/test_skill/test_skill.tar',
-                    output_val
-                )
-                break
-        self.assertTrue(found_build)
+        build_cmd = self._find_build_cmd(mock_run_command)
+        output_idx = build_cmd.index('--output')
+        self.assertIn(
+            'dest=./intrinsic_asset_bundles/test_skill/test_skill.tar',
+            build_cmd[output_idx + 1],
+        )
+        self.assertIn('TAG=v1.0.0', build_cmd)
 
     @patch('shutil.which', return_value=None)
     @patch('intrinsic_sdk_bundle_library_py.build.download_inbuild', return_value='./inbuild')
@@ -166,40 +186,29 @@ class TestBuild(unittest.TestCase):
                 break
         self.assertTrue(found_bundle)
 
+    @patch('intrinsic_sdk_bundle_library_py.build.get_sdk_version', return_value='v1.0.0')
+    @patch('os.makedirs')
     @patch('builtins.open', new_callable=mock_open)
     @patch('intrinsic_sdk_bundle_library_py.build.run_command')
-    def test_build_container_service(self, mock_run_command, mock_file):
-        args = MagicMock()
-        args.service_name = 'test_service'
-        args.service_package = 'test_package'
-        args.skill_name = None
-        args.skill_package = None
-        args.dockerfile = None
-        args.bundle_dir = './intrinsic_asset_bundles'
-        args.builder_name = 'test-builder'
-        args.no_cache = False
-        args.ros_distro = 'jazzy'
-        args.skill_type = 'cpp'
-        args.dependencies = None
-
+    def test_build_container_service(
+        self, mock_run_command, mock_file, mock_makedirs, mock_get_version
+    ):
+        args = self._make_container_args(
+            service_name='test_service',
+            service_package='test_package',
+            ros_distro='jazzy',
+        )
         mock_run_command.return_value = MagicMock()
 
         build.build_container(args)
 
-        calls = mock_run_command.call_args_list
-        found_build = False
-        for call in calls:
-            args_list = call[0][0]
-            if 'docker' in args_list and 'buildx' in args_list and 'build' in args_list:
-                found_build = True
-                output_idx = args_list.index('--output')
-                output_val = args_list[output_idx + 1]
-                self.assertIn(
-                    'dest=./intrinsic_asset_bundles/test_service/test_service.tar',
-                    output_val
-                )
-                break
-        self.assertTrue(found_build)
+        build_cmd = self._find_build_cmd(mock_run_command)
+        output_idx = build_cmd.index('--output')
+        self.assertIn(
+            'dest=./intrinsic_asset_bundles/test_service/test_service.tar',
+            build_cmd[output_idx + 1],
+        )
+        self.assertIn('TAG=v1.0.0', build_cmd)
 
     @patch('shutil.which', return_value=None)
     @patch('intrinsic_sdk_bundle_library_py.build.download_inbuild', return_value='./inbuild')
@@ -236,30 +245,19 @@ class TestBuild(unittest.TestCase):
                 break
         self.assertTrue(found_bundle)
 
+    @patch('intrinsic_sdk_bundle_library_py.build.get_sdk_version', return_value='v1.0.0')
     @patch('intrinsic_sdk_bundle_library_py.build.run_command')
     @patch('os.makedirs')
     @patch('os.path.exists', return_value=False)
     @patch('builtins.open', new_callable=mock_open)
     def test_dockerignore_created_when_missing(
-        self, mock_file, mock_exists, mock_makedirs, mock_run_command
+        self, mock_file, mock_exists, mock_makedirs, mock_run_command, mock_get_version
     ):
-        args = MagicMock()
-        args.service_name = None
-        args.service_package = None
-        args.skill_name = 'test_skill'
-        args.skill_package = 'test_package'
-        args.dockerfile = None
-        args.bundle_dir = './intrinsic_asset_bundles'
-        args.builder_name = 'test-builder'
-        args.no_cache = False
-        args.ros_distro = 'lyrical'
-        args.skill_type = 'python'
-        args.skill_executable = None
-        args.skill_config = None
-        args.skill_asset_id_org = None
-        args.dependencies = None
-        args.source_dir = None
-        args.overlay_source = None
+        args = self._make_container_args(
+            skill_name='test_skill',
+            skill_package='test_package',
+            skill_type='python',
+        )
 
         build.build_container(args)
 
@@ -268,6 +266,7 @@ class TestBuild(unittest.TestCase):
             'images\nbuild\nlog\ninstall\n.venv\nvenv\nintrinsic_asset_bundles\n'
         )
 
+    @patch('intrinsic_sdk_bundle_library_py.build.get_sdk_version', return_value='v1.0.0')
     @patch('intrinsic_sdk_bundle_library_py.build.run_command')
     @patch('os.makedirs')
     @patch('os.path.exists', return_value=True)
@@ -277,25 +276,13 @@ class TestBuild(unittest.TestCase):
         read_data='images\nbuild\nlog\ninstall\nintrinsic_asset_bundles\n',
     )
     def test_dockerignore_appends_missing_entries(
-        self, mock_file, mock_exists, mock_makedirs, mock_run_command
+        self, mock_file, mock_exists, mock_makedirs, mock_run_command, mock_get_version
     ):
-        args = MagicMock()
-        args.service_name = None
-        args.service_package = None
-        args.skill_name = 'test_skill'
-        args.skill_package = 'test_package'
-        args.dockerfile = None
-        args.bundle_dir = './intrinsic_asset_bundles'
-        args.builder_name = 'test-builder'
-        args.no_cache = False
-        args.ros_distro = 'lyrical'
-        args.skill_type = 'python'
-        args.skill_executable = None
-        args.skill_config = None
-        args.skill_asset_id_org = None
-        args.dependencies = None
-        args.source_dir = None
-        args.overlay_source = None
+        args = self._make_container_args(
+            skill_name='test_skill',
+            skill_package='test_package',
+            skill_type='python',
+        )
 
         build.build_container(args)
 
@@ -303,38 +290,137 @@ class TestBuild(unittest.TestCase):
         mock_file.assert_any_call('.dockerignore', 'a')
         mock_file().write.assert_called_once_with('.venv\nvenv\n')
 
+    @patch(
+        'intrinsic_sdk_bundle_library_py.build.get_package_share_directory',
+        return_value='/dummy/share/path',
+    )
+    @patch('intrinsic_sdk_bundle_library_py.build.get_sdk_version', return_value='v1.0.0')
     @patch('os.makedirs')
     @patch('os.path.isfile', return_value=True)
     @patch('os.path.isdir', return_value=False)
     @patch('builtins.open', new_callable=mock_open)
     @patch('intrinsic_sdk_bundle_library_py.build.run_command')
     def test_build_container_service_repo_root_sets_only_overlay_source(
-        self, mock_run_command, mock_file, mock_isdir, mock_isfile, mock_makedirs
+        self,
+        mock_run_command,
+        mock_file,
+        mock_isdir,
+        mock_isfile,
+        mock_makedirs,
+        mock_get_version,
+        mock_get_share,
     ):
-        args = MagicMock()
-        args.service_name = 'test_service'
-        args.service_package = 'test_package'
-        args.skill_name = None
-        args.skill_package = None
-        args.dockerfile = None
-        args.bundle_dir = './intrinsic_asset_bundles'
-        args.builder_name = 'test-builder'
-        args.no_cache = False
-        args.ros_distro = 'lyrical'
-        args.skill_type = 'cpp'
-        args.dependencies = None
-        args.source_dir = None
-        args.overlay_source = None
+        args = self._make_container_args(
+            service_name='test_service',
+            service_package='test_package',
+        )
 
         build.build_container(args)
 
-        build_cmd = next(
-            call[0][0]
-            for call in mock_run_command.call_args_list
-            if call[0][0][:3] == ['docker', 'buildx', 'build']
-        )
+        build_cmd = self._find_build_cmd(mock_run_command)
         self.assertIn('OVERLAY_SOURCE=.', build_cmd)
         self.assertFalse(any(a.startswith('SOURCE_DIR=') for a in build_cmd))
+        self.assertIn('TAG=v1.0.0', build_cmd)
+
+    @patch(
+        'intrinsic_sdk_bundle_library_py.build.get_package_share_directory',
+        return_value='/dummy/share/path',
+    )
+    @patch('intrinsic_sdk_bundle_library_py.build.get_sdk_version', return_value='v1.0.0')
+    @patch('os.makedirs')
+    @patch('os.path.isfile', return_value=True)
+    @patch('os.path.isdir', return_value=False)
+    @patch('builtins.open', new_callable=mock_open)
+    @patch('intrinsic_sdk_bundle_library_py.build.run_command')
+    def test_build_container_service_repo_root_preserves_explicit_overlay_source(
+        self,
+        mock_run_command,
+        mock_file,
+        mock_isdir,
+        mock_isfile,
+        mock_makedirs,
+        mock_get_version,
+        mock_get_share,
+    ):
+        args = self._make_container_args(
+            service_name='test_service',
+            service_package='test_package',
+            overlay_source='custom/pkg',
+        )
+
+        build.build_container(args)
+
+        build_cmd = self._find_build_cmd(mock_run_command)
+        self.assertIn('OVERLAY_SOURCE=custom/pkg', build_cmd)
+        self.assertNotIn('OVERLAY_SOURCE=.', build_cmd)
+
+    @patch(
+        'intrinsic_sdk_bundle_library_py.build.get_package_share_directory',
+        return_value='/dummy/share/path',
+    )
+    @patch('intrinsic_sdk_bundle_library_py.build.get_sdk_version', return_value='v1.0.0')
+    @patch('os.makedirs')
+    @patch('builtins.open', new_callable=mock_open)
+    @patch('intrinsic_sdk_bundle_library_py.build.run_command')
+    def test_build_container_overlay_and_source_dir_conditions(
+        self,
+        mock_run_command,
+        mock_file,
+        mock_makedirs,
+        mock_get_version,
+        mock_get_share,
+    ):
+        cases = [
+            ('workspace_with_src_sdk_ros', True, True, {
+                'service_name': 'test_service', 'service_package': 'test_package',
+            }),
+            ('non_repo_root_without_package_xml', False, False, {
+                'service_name': 'test_service', 'service_package': 'test_package',
+            }),
+            ('skill_at_repo_root', False, True, {
+                'skill_name': 'test_skill', 'skill_package': 'test_package',
+            }),
+        ]
+        for label, is_dir, is_file, arg_overrides in cases:
+            with self.subTest(label=label):
+                mock_run_command.reset_mock()
+                with patch('os.path.isdir', return_value=is_dir), patch(
+                    'os.path.isfile', return_value=is_file
+                ):
+                    build.build_container(self._make_container_args(**arg_overrides))
+                build_cmd = self._find_build_cmd(mock_run_command)
+                self.assertFalse(any(a.startswith('OVERLAY_SOURCE=') for a in build_cmd))
+
+        mock_run_command.reset_mock()
+        with patch('os.path.isdir', return_value=False), patch(
+            'os.path.isfile', return_value=False
+        ):
+            build.build_container(
+                self._make_container_args(
+                    skill_name='test_skill',
+                    skill_package='test_package',
+                    source_dir='custom_src',
+                )
+            )
+        build_cmd = self._find_build_cmd(mock_run_command)
+        self.assertIn('SOURCE_DIR=custom_src', build_cmd)
+
+    @patch('intrinsic_sdk_bundle_library_py.build.get_sdk_version', return_value=None)
+    @patch('os.makedirs')
+    @patch('builtins.open', new_callable=mock_open)
+    @patch('intrinsic_sdk_bundle_library_py.build.run_command')
+    def test_build_container_omits_tag_when_sdk_version_missing(
+        self, mock_run_command, mock_file, mock_makedirs, mock_get_version
+    ):
+        args = self._make_container_args(
+            service_name='test_service',
+            service_package='test_package',
+        )
+
+        build.build_container(args)
+
+        build_cmd = self._find_build_cmd(mock_run_command)
+        self.assertFalse(any(a.startswith('TAG=') for a in build_cmd))
 
 
 if __name__ == '__main__':
