@@ -113,9 +113,9 @@ def run_command(cmd, check=True):
 
 
 def get_sdk_version():
-    version_file = os.path.join(_get_resource_dir(), 'sdk_version.json')
-
+    version_file = 'sdk_version.json'
     try:
+        version_file = os.path.join(_get_resource_dir(), 'sdk_version.json')
         with open(version_file, 'r') as f:
             data = json.load(f)
             return data.get('sdk_version')
@@ -314,6 +314,9 @@ def build_container(args):
         cmd.extend(['--output', output_arg])
 
         # Build args
+        sdk_version = get_sdk_version()
+        if sdk_version:
+            cmd.extend(['--build-arg', f'TAG={sdk_version}'])
         cmd.extend(['--build-arg', f'ROS_DISTRO={args.ros_distro}'])
         cmd.extend(['--build-arg', f'SKILL_TYPE={args.skill_type}'])
         if args.service_name:
@@ -342,15 +345,19 @@ def build_container(args):
         overlay_source = args.overlay_source
         if (
             args.service_name
-            and not source_dir
+            and not overlay_source
             and not os.path.isdir('src/sdk-ros')
             and os.path.isfile('intrinsic_sdk_cmake/package.xml')
         ):
-            source_dir = '.'
-            if not overlay_source:
-                overlay_source = '.'
+            overlay_source = '.'
 
         if source_dir:
+            if args.service_name:
+                print(
+                    'Warning: --source-dir is deprecated and ignored for services; '
+                    'use --overlay-source instead.',
+                    file=sys.stderr,
+                )
             cmd.extend(['--build-arg', f'SOURCE_DIR={source_dir}'])
         if overlay_source:
             cmd.extend(['--build-arg', f'OVERLAY_SOURCE={overlay_source}'])
@@ -518,7 +525,10 @@ def main():
     add_common_argument(parser_container, 'keep_builder')
     parser_container.add_argument(
         '--source-dir',
-        help='Override SOURCE_DIR build arg in service.Dockerfile'
+        help=(
+            'Override SOURCE_DIR build arg in skill.Dockerfile '
+            '(deprecated for services; use --overlay-source instead)'
+        ),
     )
     parser_container.add_argument(
         '--overlay-source',
